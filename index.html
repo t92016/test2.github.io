@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>貪吃蛇 Snake Game</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background-color: #1e1e1e;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    h1 {
+      margin-bottom: 10px;
+    }
+    #score {
+      font-size: 1.2em;
+      margin-bottom: 10px;
+    }
+    canvas {
+      background-color: #111;
+      border: 2px solid #444;
+    }
+    #game-over {
+      display: none;
+      margin-top: 15px;
+      font-size: 1.5em;
+      color: #ff4c4c;
+    }
+    #restart-btn, #export-btn {
+      margin-top: 10px;
+      padding: 8px 16px;
+      font-size: 1em;
+      background-color: #4caf50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-right: 5px;
+    }
+    #restart-btn:hover, #export-btn:hover {
+      background-color: #45a049;
+    }
+    #leaderboard {
+      margin-top: 20px;
+      text-align: left;
+    }
+    #leaderboard h2 {
+      margin-bottom: 5px;
+    }
+    #leaderboard ul {
+      list-style: none;
+      padding: 0;
+    }
+    #leaderboard li {
+      margin-bottom: 3px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🐍 貪吃蛇小遊戲</h1>
+  <div id="score">分數：0</div>
+  <canvas id="gameCanvas" width="400" height="400"></canvas>
+  <div id="game-over">💀 遊戲結束！</div>
+  <button id="restart-btn">重新開始</button>
+  <button id="export-btn" onclick="exportToExcel()">匯出排行榜</button>
+  <div id="leaderboard">
+    <h2>🏆 排行榜</h2>
+    <ul id="score-list"></ul>
+  </div>
+  <audio id="bg-music" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_7c9b5c2b7e.mp3?filename=arcade-music-loop-110286.mp3" loop autoplay></audio>
+  <audio id="eat-sound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_6b3b5f2b7e.mp3?filename=coin-collect-110287.mp3"></audio>
+  <audio id="gameover-sound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_5b2b5f2b7e.mp3?filename=game-over-110288.mp3"></audio>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const box = 20;
+    const canvasSize = 400;
+    let snake = [{ x: 160, y: 200 }];
+    let direction = "RIGHT";
+    let food = randomFood();
+    let score = 0;
+    let game;
+
+    const eatSound = document.getElementById("eat-sound");
+    const gameoverSound = document.getElementById("gameover-sound");
+
+    document.addEventListener("keydown", changeDirection);
+    document.getElementById("restart-btn").addEventListener("click", restartGame);
+
+    function randomFood() {
+      return {
+        x: Math.floor(Math.random() * (canvasSize / box)) * box,
+        y: Math.floor(Math.random() * (canvasSize / box)) * box,
+      };
+    }
+
+    function changeDirection(event) {
+      const key = event.key;
+      if (key === "ArrowUp" && direction !== "DOWN") direction = "UP";
+      else if (key === "ArrowDown" && direction !== "UP") direction = "DOWN";
+      else if (key === "ArrowLeft" && direction !== "RIGHT") direction = "LEFT";
+      else if (key === "ArrowRight" && direction !== "LEFT") direction = "RIGHT";
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvasSize, canvasSize);
+
+      for (let i = 0; i < snake.length; i++) {
+        ctx.fillStyle = i === 0 ? "#00ff00" : "#33cc33";
+        ctx.fillRect(snake[i].x, snake[i].y, box, box);
+      }
+
+      ctx.fillStyle = "#ff4c4c";
+      ctx.fillRect(food.x, food.y, box, box);
+
+      let head = { ...snake[0] };
+      if (direction === "UP") head.y -= box;
+      if (direction === "DOWN") head.y += box;
+      if (direction === "LEFT") head.x -= box;
+      if (direction === "RIGHT") head.x += box;
+
+      if (
+        head.x < 0 || head.x >= canvasSize ||
+        head.y < 0 || head.y >= canvasSize ||
+        snake.some(segment => segment.x === head.x && segment.y === head.y)
+      ) {
+        clearInterval(game);
+        document.getElementById("game-over").style.display = "block";
+        document.getElementById("restart-btn").style.display = "inline-block";
+        document.getElementById("export-btn").style.display = "inline-block";
+        gameoverSound.play();
+        setTimeout(() => {
+          const name = prompt("請輸入你的名字：");
+          if (name) {
+            saveScore(name, score);
+            updateLeaderboard();
+          }
+        }, 500);
+        return;
+      }
+
+      snake.unshift(head);
+
+      if (head.x === food.x && head.y === food.y) {
+        score++;
+        document.getElementById("score").textContent = "分數：" + score;
+        food = randomFood();
+        eatSound.play();
+      } else {
+        snake.pop();
+      }
+    }
+
+    function restartGame() {
+      snake = [{ x: 160, y: 200 }];
+      direction = "RIGHT";
+      food = randomFood();
+      score = 0;
+      document.getElementById("score").textContent = "分數：0";
+      document.getElementById("game-over").style.display = "none";
+      document.getElementById("restart-btn").style.display = "none";
+      document.getElementById("export-btn").style.display = "none";
+      game = setInterval(draw, 100);
+    }
+
+    function saveScore(name, score) {
+      const scores = JSON.parse(localStorage.getItem("snakeScores") || "[]");
+      scores.push({ name, score });
+      scores.sort((a, b) => b.score - a.score);
+      localStorage.setItem("snakeScores", JSON.stringify(scores.slice(0, 5)));
+    }
+
+    function updateLeaderboard() {
+      const scores = JSON.parse(localStorage.getItem("snakeScores") || "[]");
+      const list = document.getElementById("score-list");
+      list.innerHTML = "";
+      scores.forEach((entry, index) => {
+        const li = document.createElement("li");
+        li.textContent = `${index + 1}. ${entry.name} - ${entry.score}`;
+        list.appendChild(li);
+      });
+    }
+
+    function exportToExcel() {
+      const scores = JSON.parse(localStorage.getItem("snakeScores") || "[]");
+      const worksheet = XLSX.utils.json_to_sheet(scores);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Leaderboard");
+      XLSX.writeFile(workbook, "snake_leaderboard.xlsx");
+    }
+
+    updateLeaderboard();
+    game = setInterval(draw, 100);
+  </script>
+</body>
+</html>
